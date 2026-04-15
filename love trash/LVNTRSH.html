@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="id" class="antialiased">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LVNTRSH | Destroy. Rebuild. Repeat.</title>
+    
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/@studio-freight/lenis@1.0.33/dist/lenis.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&family=Syncopate:wght@400;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Space Grotesk', 'sans-serif'],
+                        display: ['Syncopate', 'sans-serif'],
+                    },
+                    colors: {
+                        void: '#050505',
+                        ash: '#f0f0f0',
+                        blood: '#ff0000', 
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #050505;
+            color: #f0f0f0;
+            overflow-x: hidden;
+            cursor: none; 
+        }
+
+        #cursor {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background-color: white;
+            mix-blend-mode: difference;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            transition: width 0.3s, height 0.3s;
+        }
+        #cursor.hover-state {
+            width: 80px;
+            height: 80px;
+            background-color: transparent;
+            border: 1px solid white;
+        }
+
+        .noise {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none;
+            z-index: 9998;
+            opacity: 0.05;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+
+        #webgl-canvas {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .glitch-text {
+            position: relative;
+        }
+        .glitch-text::before, .glitch-text::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #050505;
+        }
+        .glitch-text::before {
+            left: 2px;
+            text-shadow: -2px 0 red;
+            clip: rect(24px, 550px, 90px, 0);
+            animation: glitch-anim 3s infinite linear alternate-reverse;
+        }
+        .glitch-text::after {
+            left: -2px;
+            text-shadow: -2px 0 blue;
+            clip: rect(85px, 550px, 140px, 0);
+            animation: glitch-anim 2.5s infinite linear alternate-reverse;
+        }
+
+        @keyframes glitch-anim {
+            0% { clip: rect(10px, 9999px, 44px, 0); }
+            20% { clip: rect(85px, 9999px, 11px, 0); }
+            40% { clip: rect(22px, 9999px, 90px, 0); }
+            60% { clip: rect(50px, 9999px, 20px, 0); }
+            80% { clip: rect(100px, 9999px, 80px, 0); }
+            100% { clip: rect(10px, 9999px, 44px, 0); }
+        }
+
+        
+        .glitch-img-container {
+            overflow: hidden;
+            position: relative;
+        }
+        .glitch-img-container img {
+            transition: transform 0.5s cubic-bezier(0.19, 1, 0.22, 1), filter 0.5s;
+            filter: grayscale(100%) contrast(1.2);
+        }
+        .glitch-img-container:hover img {
+            transform: scale(1.05);
+            filter: grayscale(0%) contrast(1.5) hue-rotate(90deg);
+        }
+
+       
+        .system-crash {
+            animation: crash-anim 0.2s infinite;
+            filter: invert(1) hue-rotate(180deg);
+        }
+        @keyframes crash-anim {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            25% { transform: translate(5px, -5px) rotate(1deg); }
+            50% { transform: translate(-5px, 5px) rotate(-1deg); }
+            75% { transform: translate(-5px, -5px) rotate(2deg); }
+            100% { transform: translate(5px, 5px) rotate(-2deg); }
+        }
+
+        
+        .progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 2px;
+            background: white;
+            z-index: 9997;
+            transform-origin: 0% 50%;
+            width: 100%;
+            transform: scaleX(0);
+        }
+
+        
+        #preloader {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background-color: #050505;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+    </style>
+</head>
+<body class="selection:bg-white selection:text-black">
+
+    
+    <div id="cursor"></div>
+    <div class="noise"></div>
+    <canvas id="webgl-canvas"></canvas>
+    <div class="progress-bar" id="progress-bar"></div>
+
+    
+    <div id="preloader">
+        <h1 class="font-display text-5xl md:text-8xl tracking-widest uppercase glitch-text" data-text="LVNTRSH">LVNTRSH</h1>
+        <p class="font-sans text-xs md:text-sm mt-4 tracking-[0.5em] text-gray-500 loading-text">INITIALIZING DESTRUCTION</p>
+    </div>
+
+    
+    <main id="smooth-wrapper">
+        <div id="smooth-content">
+
+           
+            <section class="h-screen w-full flex flex-col items-center justify-center relative px-6 z-10" id="hero">
+                <h1 class="font-display text-[15vw] leading-none tracking-tighter uppercase mix-blend-difference z-10 hero-title text-center">
+                    LVNTRSH
+                </h1>
+                <div class="absolute bottom-10 left-6 md:left-12 flex flex-col gap-2 z-10 mix-blend-difference hero-sub">
+                    <p class="font-sans text-sm md:text-base tracking-[0.2em] uppercase"> 01</p>
+                    <p class="font-sans text-xs text-gray-400 max-w-xs">Anti fast fashion movement. fuck shein</p>
+                </div>
+                <div class="absolute bottom-10 right-6 md:right-12 z-10 mix-blend-difference hero-sub">
+                    <p class="font-sans text-xs tracking-widest uppercase animate-pulse">Scroll to destroy</p>
+                </div>
+            </section>
+
+            
+            <section class="h-[300vh] w-full relative" id="narrative">
+                <div class="sticky top-0 h-screen w-full flex items-center justify-center overflow-hidden">
+                    <h2 class="font-display text-4xl md:text-7xl lg:text-8xl tracking-widest uppercase text-center absolute w-full px-4 narrative-text opacity-0" id="text-1">
+                        Wear it<br>until it breaks.
+                    </h2>
+                    <h2 class="font-display text-4xl md:text-7xl lg:text-8xl tracking-widest uppercase text-center absolute w-full px-4 narrative-text opacity-0" id="text-2">
+                        Break it<br>into something
+                    </h2>
+                    <h2 class="font-display text-5xl md:text-8xl lg:text-[10vw] tracking-widest uppercase text-center absolute w-full px-4 narrative-text opacity-0 glitch-text" data-text="NEW." id="text-3">
+                        NEW.
+                    </h2>
+                </div>
+            </section>
+
+           
+            <section class="min-h-screen w-full py-32 px-6 md:px-12 border-t border-white/10" id="process">
+                <h3 class="font-sans text-sm tracking-[0.5em] mb-20 text-gray-500 uppercase">The Cycle</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-12 md:gap-6">
+                    <div class="process-card border border-white/20 p-8 relative overflow-hidden group cursor-pointer hover-trigger">
+                        <div class="absolute top-0 left-0 w-full h-full bg-white scale-y-0 origin-bottom transition-transform duration-500 group-hover:scale-y-100 z-0"></div>
+                        <h4 class="font-display text-2xl mb-4 relative z-10 group-hover:text-black transition-colors">01. CONSUME</h4>
+                        <p class="font-sans text-sm text-gray-400 relative z-10 group-hover:text-gray-800 transition-colors">The naive state. Wearing without awareness. The beginning of the end of the fabric.</p>
+                    </div>
+                    <div class="process-card border border-white/20 p-8 relative overflow-hidden group cursor-pointer hover-trigger mt-0 md:mt-12">
+                        <div class="absolute top-0 left-0 w-full h-full bg-white scale-y-0 origin-bottom transition-transform duration-500 group-hover:scale-y-100 z-0"></div>
+                        <h4 class="font-display text-2xl mb-4 relative z-10 group-hover:text-black transition-colors">02. DESTROY</h4>
+                        <p class="font-sans text-sm text-gray-400 relative z-10 group-hover:text-gray-800 transition-colors">Tearing the identity. Breaking the conventional silhouette. Chaos as a raw material.</p>
+                    </div>
+                    <div class="process-card border border-white/20 p-8 relative overflow-hidden group cursor-pointer hover-trigger mt-0 md:mt-24">
+                        <div class="absolute top-0 left-0 w-full h-full bg-white scale-y-0 origin-bottom transition-transform duration-500 group-hover:scale-y-100 z-0"></div>
+                        <h4 class="font-display text-2xl mb-4 relative z-10 group-hover:text-black transition-colors">03. REBUILD</h4>
+                        <p class="font-sans text-sm text-gray-400 relative z-10 group-hover:text-gray-800 transition-colors">Upcycle synthesis. Stitching the trauma into a new armor. Rebirth from the ashes.</p>
+                    </div>
+                </div>
+            </section>
+
+          
+            <section class="min-h-screen w-full py-32" id="gallery">
+                <div class="px-6 md:px-12 mb-12 flex justify-between items-end">
+                    <h3 class="font-display text-4xl md:text-6xl uppercase tracking-wider">Archive<br></h3>
+                    <p class="font-sans text-xs tracking-widest text-gray-500 hidden md:block">Hover to inspect anomalies</p>
+                </div>
+                
+                <div class="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-0 border-y border-white/10">
+                   
+                    <div class="border-b md:border-b-0 md:border-r border-white/10 glitch-img-container aspect-[3/4] hover-trigger relative">
+                        <img src="WhatsApp Image 2026-04-15 at 08.52.28.jpeg" alt="Upcycled Jacket" class="w-full h-full object-cover">
+                        <div class="absolute bottom-4 left-4 mix-blend-difference text-white">
+                            <p class="font-display text-sm">ART-01</p>
+                            <p class="font-sans text-xs">Reconstructed Denim</p>
+                        </div>
+                    </div>
+                   
+                    <div class="border-b md:border-b-0 lg:border-r border-white/10 glitch-img-container aspect-[3/4] hover-trigger relative">
+                        <img src="ea3a5f3c-7d29-4833-9497-cf04fb86ffe1.jpg" alt="Deconstructed Mask" class="w-full h-full object-cover">
+                        <div class="absolute bottom-4 left-4 mix-blend-difference text-white">
+                            <p class="font-display text-sm">ART-02</p>
+                            <p class="font-sans text-xs">Healed</p>
+                        </div>
+                    </div>
+                    
+                    <div class="glitch-img-container aspect-[3/4] hover-trigger relative hidden lg:block">
+                        <img src="33c3d3f7-089d-41dc-afc5-623a8a5e641b.jpg" alt="Burned Fabric" class="w-full h-full object-cover">
+                        <div class="absolute bottom-4 left-4 mix-blend-difference text-white">
+                            <p class="font-display text-sm">ART-03</p>
+                            <p class="font-sans text-xs">Furrjack</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            
+            <section class="h-screen w-full flex items-center justify-center flex-col relative overflow-hidden py-32" id="break-system">
+                <div class="z-10 text-center">
+                    <p class="font-sans text-sm tracking-[0.5em] mb-8 text-gray-500 uppercase">Warning: Experimental Zone</p>
+                    <button id="crash-btn" class="font-display text-3xl md:text-6xl uppercase tracking-widest border border-white/30 px-12 py-6 hover:bg-white hover:text-black transition-all hover-trigger relative overflow-hidden">
+                        <span class="relative z-10">Break UI</span>
+                    </button>
+                    <p class="font-sans text-xs mt-6 text-red-500 uppercase tracking-widest opacity-0" id="crash-msg">System compromised. Rebuilding...</p>
+                </div>
+            </section>
+
+            
+            <section class="min-h-[80vh] w-full flex flex-col justify-between px-6 md:px-12 py-12 border-t border-white/20" id="contact">
+                <div class="mt-20">
+                    <h2 class="font-display text-[10vw] leading-none uppercase tracking-tighter hover-trigger cursor-pointer" style="-webkit-text-stroke: 1px white; color: transparent;">
+                        JOIN THE
+                    </h2>
+                    <h2 class="font-display text-[10vw] leading-none uppercase tracking-tighter hover-trigger cursor-pointer text-white">
+                        REBELLION
+                    </h2>
+                </div>
+                    
+                    <div class="flex flex-col md:flex-row justify-between items-end gap-8 mt-20">
+                        <div class="flex flex-col gap-2 w-full md:w-auto">
+                            <a href="https://www.instagram.com/lnvntrsh?utm_source=ig_web_button_share_sheet&igsh=ZDNlZDc0MzIxNw==" class="font-sans text-xl uppercase tracking-widest hover:text-gray-500 transition-colors hover-trigger">Instagram</a>
+                            <a href="#" class="font-sans text-xl uppercase tracking-widest hover:text-gray-500 transition-colors hover-trigger">Discord</a>
+                            <a href="#" class="font-sans text-xl uppercase tracking-widest hover:text-gray-500 transition-colors hover-trigger">Archive</a>
+                        </div>
+                        <div class="text-right w-full md:w-auto">
+                            <p class="font-sans text-xs text-gray-600 tracking-widest uppercase">© 2026 LVNTRSH. NOTHING IS TRASH.</p>
+                            <p class="font-sans text-xs text-gray-600 tracking-widest uppercase mt-1">DEVELOPED FOR THE FUTURE.</p>
+                        </div>
+                    </div>
+                </section>
+
+        </div>
+    </main>
+
+    
+    <script>
+        
+        const lenis = new Lenis({
+            duration: 1.2,
+            easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+            direction: 'vertical',
+            gestureDirection: 'vertical',
+            smooth: true,
+            mouseMultiplier: 1,
+            smoothTouch: false,
+            touchMultiplier: 2,
+            infinite: false,
+        });
+
+        
+        lenis.on('scroll', ScrollTrigger.update);
+        gsap.ticker.add((time) => {
+            lenis.raf(time * 1000);
+        });
+        gsap.ticker.lagSmoothing(0, 0);
+
+        
+        const cursor = document.getElementById('cursor');
+        const hoverTriggers = document.querySelectorAll('.hover-trigger, a, button');
+
+        document.addEventListener('mousemove', (e) => {
+            gsap.to(cursor, {
+                x: e.clientX,
+                y: e.clientY,
+                duration: 0.1,
+                ease: "power2.out"
+            });
+        });
+
+        hoverTriggers.forEach(trigger => {
+            trigger.addEventListener('mouseenter', () => cursor.classList.add('hover-state'));
+            trigger.addEventListener('mouseleave', () => cursor.classList.remove('hover-state'));
+        });
+
+        
+        lenis.on('scroll', (e) => {
+            const scrollProgress = e.progress;
+            gsap.set('#progress-bar', { scaleX: scrollProgress });
+        });
+
+        
+        window.addEventListener('load', () => {
+            const tl = gsap.timeline();
+            
+            tl.to('.loading-text', { opacity: 0, duration: 0.5, delay: 1 })
+              .to('.glitch-text', { scale: 1.5, opacity: 0, duration: 1, ease: "power4.inOut", filter: "blur(10px)" })
+              .to('#preloader', { yPercent: -100, duration: 1, ease: "expo.inOut" }, "-=0.5")
+              .from('.hero-title', { y: 100, opacity: 0, duration: 1.5, ease: "expo.out" }, "-=0.5")
+              .from('.hero-sub', { y: 20, opacity: 0, duration: 1, stagger: 0.2, ease: "power2.out" }, "-=1");
+        });
+
+        
+        const canvas = document.getElementById('webgl-canvas');
+        const scene = new THREE.Scene();
+        
+        scene.fog = new THREE.FogExp2(0x050505, 0.05);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 15;
+
+        const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+      
+        const geometry = new THREE.IcosahedronGeometry(8, 2); 
+        
+        
+        const positionAttribute = geometry.getAttribute('position');
+        const vertex = new THREE.Vector3();
+        const originalPositions = [];
+        for ( let i = 0; i < positionAttribute.count; i ++ ) {
+            vertex.fromBufferAttribute( positionAttribute, i );
+            originalPositions.push( vertex.clone() );
+        }
+
+        
+        const material = new THREE.MeshBasicMaterial({ 
+            color: 0x444444, 
+            wireframe: true,
+            transparent: true,
+            opacity: 0.3
+        });
+        const mesh = new THREE.Mesh(geometry, material);
+        scene.add(mesh);
+
+        
+        let mouseX = 0;
+        let mouseY = 0;
+        let targetX = 0;
+        let targetY = 0;
+        const windowHalfX = window.innerWidth / 2;
+        const windowHalfY = window.innerHeight / 2;
+
+        document.addEventListener('mousemove', (event) => {
+            mouseX = (event.clientX - windowHalfX);
+            mouseY = (event.clientY - windowHalfY);
+        });
+
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+       
+        const clock = new THREE.Clock();
+
+        
+        gsap.registerPlugin(ScrollTrigger);
+
+        
+        const narrativeTl = gsap.timeline({
+            scrollTrigger: {
+                trigger: '#narrative',
+                start: 'top top',
+                end: '+=200%',
+                scrub: 1,
+                pin: true,
+            }
+        });
+
+        narrativeTl.to('#text-1', { opacity: 1, duration: 1 })
+                   .to('#text-1', { opacity: 0, filter: "blur(10px)", duration: 1, delay: 0.5 })
+                   .to('#text-2', { opacity: 1, duration: 1 })
+                   .to('#text-2', { opacity: 0, filter: "blur(10px)", duration: 1, delay: 0.5 })
+                   .to('#text-3', { opacity: 1, scale: 1.2, duration: 2 });
+
+        
+        gsap.from('.process-card', {
+            scrollTrigger: {
+                trigger: '#process',
+                start: 'top 70%',
+            },
+            y: 100,
+            opacity: 0,
+            duration: 1,
+            stagger: 0.2,
+            ease: "power3.out"
+        });
+
+        
+        const crashBtn = document.getElementById('crash-btn');
+        const crashMsg = document.getElementById('crash-msg');
+        let isCrashed = false;
+
+        crashBtn.addEventListener('click', () => {
+            if(isCrashed) return;
+            isCrashed = true;
+            
+            
+            document.body.classList.add('system-crash');
+            gsap.to(crashMsg, { opacity: 1, duration: 0.2, yoyo: true, repeat: 10 });
+            
+            
+            material.color.setHex(0xff0000);
+            material.opacity = 0.8;
+            material.wireframeLinewidth = 2;
+
+            
+            lenis.stop();
+
+            setTimeout(() => {
+                document.body.classList.remove('system-crash');
+                gsap.to(crashMsg, { opacity: 0, duration: 0.5 });
+                
+                // Kembalikan 3D objek
+                material.color.setHex(0x444444);
+                material.opacity = 0.3;
+                
+                lenis.start();
+                isCrashed = false;
+            }, 2500); // UI rusak selama 2.5 detik
+        });
+
+        
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const time = clock.getElapsedTime();
+            const scrollY = window.scrollY;
+
+           
+            targetX = mouseX * 0.001;
+            targetY = mouseY * 0.001;
+            mesh.rotation.y += 0.05 * (targetX - mesh.rotation.y);
+            mesh.rotation.x += 0.05 * (targetY - mesh.rotation.x);
+            
+            
+            mesh.rotation.z += 0.002;
+
+          
+            const distortionFactor = Math.min(1 + (scrollY * 0.002), 5); 
+
+            const posAttribute = geometry.getAttribute('position');
+            for ( let i = 0; i < posAttribute.count; i ++ ) {
+                const orig = originalPositions[i];
+                
+              
+                const noise = Math.sin(orig.x * 2 + time) * Math.cos(orig.y * 2 + time) * Math.sin(orig.z * 2 + time);
+                
+               
+                posAttribute.setXYZ(
+                    i,
+                    orig.x + (orig.x * noise * 0.1 * distortionFactor),
+                    orig.y + (orig.y * noise * 0.1 * distortionFactor),
+                    orig.z + (orig.z * noise * 0.1 * distortionFactor)
+                );
+            }
+            posAttribute.needsUpdate = true;
+
+            
+            camera.position.z = 15 - (scrollY * 0.001);
+
+            renderer.render(scene, camera);
+        }
+
+        
+        animate();
+
+    </script>
+</body>
+</html>
